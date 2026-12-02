@@ -1,4 +1,4 @@
-# PIP & THE CLOCKWORK SWARM — 16 Named Waves, 8 Machines, 3 Bosses, 12 Draft Upgrades, 3 Tower Floors
+# PIP & THE CLOCKWORK SWARM — 16 Named Waves, 10 Machines, 3 Bosses, 14 Draft Upgrades, 3 Tower Floors
 
 [![make.fun bounty](https://make.fun/badge/best-arcade-game-20261201-2000.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000)
 [![rank](https://make.fun/badge/best-arcade-game-20261201-2000/emasinves0-commits/best-arcade-game-20261201-2000/rank.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000)
@@ -8,8 +8,9 @@ An entry for the make.fun [Make the best arcade game](https://make.fun/bounty/be
 
 Pip the brass fox climbs the clocktower against the clockwork swarm. Twin-stick shooting is only half
 the game: the swarm's bolts are ammunition if you **parry them on the metronome beat** — a PERFECT parry
-reflects homing bolts and pays big score, grazing bolts that miss by a whisker charges the OVERWIND pulse,
-and every cleared wave ends in a **draft: pick 1 of 3 upgrades** and build your rig run by run.
+reflects homing bolts, pays big score and **forges an orbit gear** that circles Pip shredding machines on
+contact (take a hit and a gear knocks loose), grazing bolts that miss by a whisker charges the OVERWIND
+pulse, and every cleared wave ends in a **draft: pick 1 of 3 upgrades** and build your rig run by run.
 
 ## How to play
 
@@ -20,18 +21,20 @@ and every cleared wave ends in a **draft: pick 1 of 3 upgrades** and build your 
   (up to x16) and charge OVERWIND; parry at full charge to pulse-clear every bolt around you.
 - **Draft** — clear a wave, pick 1 of 3 upgrades (click or 1/2/3): Rapid Crank, Twin Barrels, Heavy Bolts,
   Swift Boots, Plated Heart, Wide Parry, Beat Keeper, Magnet Coil, Overwind+, Piercing Bolts, Beat Aegis,
-  Second Wind.
+  Second Wind, Orbit Gears, Overwind Nova.
 - **Pause** P · **Instant restart** R or Space on the game-over screen.
 
 ## The tower
 
 - 3 tower floors, each re-skinning the arena: Floor 1 **GEARWORKS**, Floor 2 **BELL LOFT**,
   Floor 3 **MAINSPRING VAULT** — climb them every 16-wave cycle, harder each time round.
-- 8 machine kinds: Cogling (chaser), Slink (weaver shooter), Boltspitter (turret), Clacker (splits in two),
+- 10 machine kinds: Cogling (chaser), Slink (weaver shooter), Boltspitter (turret), Clacker (splits in two),
   Lancer (telegraphed dash), Halo (orbiter), Pendulum (arcing sweeper with a bolt fan),
-  Sentry Bell (tolls a ring of 6 bolts) — the nearest threat carries a pulsing ring so your eye lands right.
-- 16 named wave patterns (FIRST TICKS, CROSSFIRE, PINCER, SPLIT STORM, DOUBLE WEAVE, LANCER LANES, HALO RING,
-  PENDULUM SWING, CLACKER CHOIR, BELL TOLL, OVERDRIVE, MAELSTROM, FINAL OVERWIND…) that escalate in readable mixes.
+  Sentry Bell (tolls a ring of 6 bolts), Coil Serpent (four-coil slitherer — every coil can be shot),
+  Furnace (iron brute lobbing shells at telegraphed landing rings) — the nearest threat carries a
+  pulsing ring so your eye lands right.
+- 16 named wave patterns (FIRST TICKS, CROSSFIRE, PINCER, SPLIT STORM, DOUBLE WEAVE, COIL & LANCE, HALO RING,
+  PENDULUM SWING, CLACKER CHOIR, BELL TOLL, SERPENT COILS, FURNACE ROW, FINAL OVERWIND…) that escalate in readable mixes.
 - 3 bosses with phase changes and HP bars, one closing each floor: King Cog (radial bursts),
   Baron Bolt (volleys + summons), Mother Mainspring (spiral fire).
 - Every death names its cause on the game-over screen ("Last hit: PENDULUM FAN"), next to the final score,
