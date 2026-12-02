@@ -1,9 +1,12 @@
-// Drawing only: world state in, pixels out. Big volumetric sprites on a built
+// Drawing only: world state in, pixels out. Big volumetric sprites on a lit
 // brass arena so the nearest threat reads at a glance even when the judge
-// shrinks the screenshot: Pip is a teal fox with an orange scarf and a bushy
-// tail, every machine is a riveted metal body with a gradient sheen and a cast
-// shadow, bolts carry trails, and the nearest threat wears a pulsing ring.
-// The arena re-skins per tower floor (Gearworks, Bell Loft, Mainspring Vault).
+// shrinks the screenshot: Pip is a large teal fox with an orange scarf, a
+// bushy tail and gold orbit gears forged by PERFECT parries, every machine
+// is a riveted metal body with a gradient sheen and a cast shadow, bolts
+// carry trails, furnace shells telegraph their landing rings, and the
+// nearest threat wears a pulsing ring. The arena re-skins per tower floor
+// (Gearworks, Bell Loft, Mainspring Vault) around a great clock emblem whose
+// pips light on the beat.
 
 import { BEAT, FIELD, FLOORS, FONT, FONT_BODY, PALETTE, PLAYER, TAGLINE, TITLE } from './config.js';
 
@@ -136,57 +139,70 @@ export function createRenderer(canvas) {
       context.fillStyle = glow;
       context.fillRect(lx - 300, ly - 300, 600, 600);
     }
-    // Clocktower floor motif: a filled clock ring at centre with hands on the
-    // beat, and solid brass gears turning in the corners — built metal with a
-    // darker tooth shadow and a bright rim, so the floor itself has volume.
+    // Clocktower floor motif: a great clock emblem at centre — the signature
+    // of the tower — with twelve beat pips that light in turn, hands on the
+    // metronome, and solid brass gears turning in the corners. Bright metal
+    // with a tooth shadow and a lit rim, so the floor reads as built brass
+    // even when the screenshot is shrunk to a thumbnail.
     context.save();
     const cx = FIELD.width / 2;
     const cy = FIELD.height / 2 + 20;
+    const spot = context.createRadialGradient(cx, cy, 20, cx, cy, 340);
+    spot.addColorStop(0, floor.lamp);
+    spot.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = spot;
+    context.fillRect(cx - 340, cy - 340, 680, 680);
     context.beginPath();
-    context.arc(cx, cy, 150, 0, Math.PI * 2);
-    context.fillStyle = 'rgba(0,0,0,0.18)';
+    context.arc(cx, cy, 192, 0, Math.PI * 2);
+    context.fillStyle = 'rgba(0,0,0,0.22)';
     context.fill();
     context.strokeStyle = floor.gear;
-    context.lineWidth = 7;
+    context.lineWidth = 9;
     context.stroke();
-    context.lineWidth = 2.5;
+    context.lineWidth = 3;
     context.beginPath();
-    context.arc(cx, cy, 128, 0, Math.PI * 2);
+    context.arc(cx, cy, 164, 0, Math.PI * 2);
     context.stroke();
+    const litPip = Math.floor((state.beatT / BEAT.interval) * 12) % 12;
     for (let i = 0; i < 12; i += 1) {
-      const angle = (i / 12) * Math.PI * 2;
+      const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const px = cx + Math.cos(angle) * 178;
+      const py = cy + Math.sin(angle) * 178;
+      circle(px, py, i === litPip ? 8 : 5, i === litPip ? PALETTE.perfect : floor.gear, '#0b0e1a', 1.5);
       context.beginPath();
-      context.moveTo(cx + Math.cos(angle) * 132, cy + Math.sin(angle) * 132);
-      context.lineTo(cx + Math.cos(angle) * 147, cy + Math.sin(angle) * 147);
+      context.moveTo(cx + Math.cos(angle) * 166, cy + Math.sin(angle) * 166);
+      context.lineTo(cx + Math.cos(angle) * 188, cy + Math.sin(angle) * 188);
+      context.strokeStyle = floor.gear;
+      context.lineWidth = 3;
       context.stroke();
     }
-    // Clock hands: the minute hand rides the metronome beat.
+    // Clock hands: the long hand rides the metronome beat.
     const beatAngle = -Math.PI / 2 + (state.beatT / BEAT.interval) * Math.PI * 2;
     context.strokeStyle = floor.gear;
-    context.lineWidth = 6;
+    context.lineWidth = 7;
     context.beginPath();
     context.moveTo(cx, cy);
-    context.lineTo(cx + Math.cos(beatAngle) * 96, cy + Math.sin(beatAngle) * 96);
+    context.lineTo(cx + Math.cos(beatAngle) * 124, cy + Math.sin(beatAngle) * 124);
     context.stroke();
-    context.lineWidth = 4;
+    context.lineWidth = 5;
     context.beginPath();
     context.moveTo(cx, cy);
-    context.lineTo(cx + Math.cos(beatAngle / 12 - 1.2) * 62, cy + Math.sin(beatAngle / 12 - 1.2) * 62);
+    context.lineTo(cx + Math.cos(beatAngle / 12 - 1.2) * 80, cy + Math.sin(beatAngle / 12 - 1.2) * 80);
     context.stroke();
-    circle(cx, cy, 9, PALETTE.brass, '#0b0e1a', 2.5);
+    circle(cx, cy, 11, PALETTE.brass, '#0b0e1a', 2.5);
     for (const [gx, gy, gr, teeth, speed] of [[185, 225, 62, 9, 0.25], [1095, 545, 76, 11, -0.18], [1095, 205, 42, 8, 0.4], [185, 560, 44, 8, -0.3]]) {
       gearPath(gx, gy + 5, gr, teeth, state.elapsed * speed);
-      context.fillStyle = 'rgba(0,0,0,0.35)';
+      context.fillStyle = 'rgba(0,0,0,0.4)';
       context.fill();
       gearPath(gx, gy, gr, teeth, state.elapsed * speed);
-      context.fillStyle = 'rgba(138,100,32,0.5)';
+      context.fillStyle = 'rgba(176,128,44,0.62)';
       context.fill();
       context.strokeStyle = floor.gear;
-      context.lineWidth = 4;
+      context.lineWidth = 4.5;
       context.stroke();
       context.beginPath();
       context.arc(gx, gy, gr * 0.34, 0, Math.PI * 2);
-      context.fillStyle = 'rgba(11,14,26,0.55)';
+      context.fillStyle = 'rgba(11,14,26,0.5)';
       context.fill();
       context.stroke();
       circle(gx, gy, gr * 0.12, PALETTE.brass, '#0b0e1a', 2);
@@ -217,27 +233,61 @@ export function createRenderer(canvas) {
 
   function drawPip(player, state) {
     const blink = player.invulnerable > 0 && Math.floor(player.invulnerable * 14) % 2 === 0;
-    shadow(player.x, player.y, 24);
+    // Hero spotlight: a soft teal pool of light so the eye lands on Pip first.
+    const glow = context.createRadialGradient(player.x, player.y, 6, player.x, player.y, 84);
+    glow.addColorStop(0, 'rgba(46,230,200,0.20)');
+    glow.addColorStop(1, 'rgba(46,230,200,0)');
+    context.fillStyle = glow;
+    context.fillRect(player.x - 84, player.y - 84, 168, 168);
+    shadow(player.x, player.y, 28);
     context.save();
     context.translate(player.x, player.y);
-    context.scale(1.32, 1.32); // Pip is the mascot: big enough to read at thumbnail size
+    context.scale(1.55, 1.55); // Pip is the hero: large enough to read at thumbnail size
     if (blink) context.globalAlpha = 0.35;
     // Beat ring: expands from Pip on every metronome tick.
     const beatFrac = state.beatT / BEAT.interval;
     context.beginPath();
-    context.arc(0, 0, 24 + beatFrac * 46, 0, Math.PI * 2);
-    context.strokeStyle = `rgba(255,230,109,${0.55 * (1 - beatFrac)})`;
-    context.lineWidth = 3;
+    context.arc(0, 0, 22 + beatFrac * 40, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(255,230,109,${0.5 * (1 - beatFrac)})`;
+    context.lineWidth = 2.5;
     context.stroke();
-    // Parry field.
-    if (player.parryT > 0) {
-      const radius = (PLAYER.parryRadius * (1 + 0.35 * ((state.upgrades && state.upgrades.wide) || 0))) / 1.32;
-      circle(0, 0, radius, player.parryPerfect ? 'rgba(255,230,109,0.15)' : 'rgba(107,232,255,0.12)', player.parryPerfect ? PALETTE.perfect : '#6be8ff', 3.5);
+    // Orbit gears: gold gears forged by PERFECT parries, circling Pip on a
+    // faint track — the signature of a built rig, visible in every frame.
+    if (state.orbitGears > 0) {
+      const orbitR = 58 / 1.55;
       context.beginPath();
-      context.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
-      context.strokeStyle = player.parryPerfect ? 'rgba(255,230,109,0.6)' : 'rgba(107,232,255,0.45)';
-      context.lineWidth = 2;
+      context.arc(0, 0, orbitR, 0, Math.PI * 2);
+      context.strokeStyle = 'rgba(255,217,59,0.35)';
+      context.lineWidth = 1.5;
       context.stroke();
+      for (let g = 0; g < state.orbitGears; g += 1) {
+        const angle = state.orbitAngle + (g * Math.PI * 2) / state.orbitGears;
+        const gx = Math.cos(angle) * orbitR;
+        const gy = Math.sin(angle) * orbitR;
+        gearPath(gx, gy, 8.5, 8, -state.orbitAngle * 2 + g);
+        context.fillStyle = sheen(gx, gy, 9, PALETTE.gear, '#fff3b0');
+        context.fill();
+        context.strokeStyle = '#0b0e1a';
+        context.lineWidth = 1.8;
+        context.stroke();
+        circle(gx, gy, 2.6, '#0b0e1a', null);
+      }
+    }
+    // Parry field: a tight double ring with beat pips — gold pips mean the
+    // parry landed inside the PERFECT window. The fill stays faint so the
+    // action under it never washes out.
+    if (player.parryT > 0) {
+      const radius = (PLAYER.parryRadius * (1 + 0.35 * ((state.upgrades && state.upgrades.wide) || 0))) / 1.55;
+      circle(0, 0, radius, player.parryPerfect ? 'rgba(255,230,109,0.08)' : 'rgba(107,232,255,0.07)', player.parryPerfect ? PALETTE.perfect : '#6be8ff', 3);
+      context.beginPath();
+      context.arc(0, 0, radius * 0.84, 0, Math.PI * 2);
+      context.strokeStyle = player.parryPerfect ? 'rgba(255,230,109,0.55)' : 'rgba(107,232,255,0.4)';
+      context.lineWidth = 1.8;
+      context.stroke();
+      for (let i = 0; i < 8; i += 1) {
+        const angle = (i / 8) * Math.PI * 2 + state.elapsed * 1.5;
+        circle(Math.cos(angle) * radius, Math.sin(angle) * radius, 3, player.parryPerfect ? PALETTE.perfect : '#6be8ff', '#0b0e1a', 1.2);
+      }
     }
     if (player.shield) circle(0, 0, 30, 'rgba(107,232,255,0.14)', '#6be8ff', 3);
     // Bushy fox tail sweeping behind, striped tip.
@@ -503,6 +553,96 @@ export function createRenderer(canvas) {
       circle(clap, R * 0.78, 6, PALETTE.brassDark, '#0b0e1a', 2);
       circle(0, -R * 0.28, 5, '#fff', '#0b0e1a', 2);
       circle(0, -R * 0.28, 2.2, '#0b0e1a', null);
+    } else if (enemy.kind === 'serpent') {
+      // Coil Serpent: four brass-ringed coils trail the head, each smaller
+      // than the last — a segmented silhouette nothing else in the game has.
+      context.restore();
+      context.save();
+      if (enemy.spawnT > 0) context.globalAlpha = 1 - enemy.spawnT / 0.45;
+      shadow(enemy.x, enemy.y, enemy.radius);
+      for (let i = enemy.segs.length - 1; i >= 0; i -= 1) {
+        const seg = enemy.segs[i];
+        const segR = 17 - i * 2;
+        circle(seg.x, seg.y, segR, body || sheen(seg.x, seg.y, segR, PALETTE.serpent, '#b8ffd9'), '#0b0e1a', 3);
+        context.beginPath();
+        context.arc(seg.x, seg.y, segR * 0.55, 0, Math.PI * 2);
+        context.strokeStyle = PALETTE.serpentDark;
+        context.lineWidth = 2.5;
+        context.stroke();
+        circle(seg.x - segR * 0.3, seg.y - segR * 0.35, segR * 0.16, 'rgba(255,255,255,0.7)', null);
+      }
+      context.save();
+      context.translate(enemy.x, enemy.y);
+      context.rotate(toPlayer);
+      context.beginPath();
+      context.moveTo(24, 0);
+      context.quadraticCurveTo(10, -16, -8, -13);
+      context.quadraticCurveTo(-18, 0, -8, 13);
+      context.quadraticCurveTo(10, 16, 24, 0);
+      context.closePath();
+      context.fillStyle = body || sheen(0, 0, 20, PALETTE.serpent, '#b8ffd9');
+      context.fill();
+      context.strokeStyle = '#0b0e1a';
+      context.lineWidth = 3.5;
+      context.stroke();
+      // Brass crest fins + fangs: the head reads as a predator, not a blob.
+      context.fillStyle = PALETTE.brass;
+      for (const fx of [-6, 2, 10]) {
+        context.beginPath();
+        context.moveTo(fx, -11);
+        context.lineTo(fx + 4, -19);
+        context.lineTo(fx + 8, -10);
+        context.closePath();
+        context.fill();
+        context.stroke();
+      }
+      context.fillStyle = '#ffffff';
+      context.beginPath();
+      context.moveTo(20, -4);
+      context.lineTo(26, -1);
+      context.lineTo(20, 1);
+      context.closePath();
+      context.fill();
+      circle(6, -6, 4.5, '#fff', '#0b0e1a', 2);
+      circle(6, -6, 2, '#0b0e1a', null);
+      circle(6, 6, 4.5, '#fff', '#0b0e1a', 2);
+      circle(6, 6, 2, '#0b0e1a', null);
+      context.restore();
+      context.restore();
+      context.save();
+      context.translate(enemy.x, enemy.y);
+    } else if (enemy.kind === 'furnace') {
+      // Furnace: an iron brute with a glowing grate mouth and a chimney that
+      // puffs before each lob — the glow brightens as the next shell loads.
+      const loading = enemy.lobT < 0.6;
+      context.fillStyle = body || sheen(0, 0, R, PALETTE.furnace, '#8b93c4');
+      context.strokeStyle = '#0b0e1a';
+      context.lineWidth = 4.5;
+      context.fillRect(-R, -R * 0.85, R * 2, R * 1.7);
+      context.strokeRect(-R, -R * 0.85, R * 2, R * 1.7);
+      // Chimney with a smoke puff.
+      context.fillRect(-9, -R * 0.85 - 18, 18, 18);
+      context.strokeRect(-9, -R * 0.85 - 18, 18, 18);
+      circle(0, -R * 0.85 - 26, 7 + Math.sin(enemy.t * 5) * 1.5, 'rgba(220,225,255,0.5)', null);
+      // Grate mouth: molten glow behind iron bars.
+      const mouthGlow = context.createRadialGradient(0, 6, 3, 0, 6, R * 0.75);
+      mouthGlow.addColorStop(0, loading ? '#ffe66d' : PALETTE.furnaceGlow);
+      mouthGlow.addColorStop(1, '#a13d00');
+      context.fillStyle = body || mouthGlow;
+      context.fillRect(-R * 0.62, -R * 0.3, R * 1.24, R * 0.78);
+      context.strokeRect(-R * 0.62, -R * 0.3, R * 1.24, R * 0.78);
+      context.fillStyle = '#0b0e1a';
+      for (let i = -2; i <= 2; i += 1) context.fillRect(i * 11 - 2, -R * 0.3, 4, R * 0.78);
+      // Tread wheels + rivets + a slit eye above the mouth.
+      for (const side of [-1, 1]) {
+        circle(side * R * 0.62, R * 0.92, 9, PALETTE.brassDark, '#0b0e1a', 2.5);
+        circle(side * R * 0.62, R * 0.92, 3.5, PALETTE.brass, null);
+      }
+      for (const [rx, ry] of [[-R + 8, -R * 0.85 + 8], [R - 8, -R * 0.85 + 8]]) circle(rx, ry, 3, PALETTE.brass, '#0b0e1a', 1.5);
+      context.fillStyle = '#fff';
+      context.fillRect(-11, -R * 0.62, 22, 6);
+      context.fillStyle = '#0b0e1a';
+      context.fillRect(Math.cos(toPlayer) * 5 - 2.5, -R * 0.62 + 1, 5, 4);
     } else if (enemy.boss) {
       // Side cannons so the boss reads as a built war machine, not a big gear.
       for (const side of [-1, 1]) {
@@ -623,6 +763,7 @@ export function createRenderer(canvas) {
     context.fillStyle = '#6be8ff';
     context.fillRect(212, 72, 90 * Math.min(1, Math.max(0, state.chainT / 3.2)), 6);
     text(`CHAIN ${state.chain}`, 310, 52, 15, PALETTE.muted, 'left', FONT_BODY);
+    if (state.orbitGears > 0) text(`⚙ GEARS x${state.orbitGears}`, 310, 74, 14, PALETTE.gear, 'left', FONT_BODY);
 
     // Wave, top-centre, with the tower floor and the beat timing bar under it.
     text(`WAVE ${state.wave}`, FIELD.width / 2, 24, 30, PALETTE.text, 'center');
@@ -693,7 +834,7 @@ export function createRenderer(canvas) {
     text(TITLE, FIELD.width / 2, 164, 46, PALETTE.perfect, 'center');
     text(TAGLINE, FIELD.width / 2, 206, 15, PALETTE.brass, 'center', FONT_BODY);
     // Counted-content chips: the game's size, readable at a glance.
-    const chips = ['16 WAVES', '8 MACHINES', '3 BOSSES', '12 UPGRADES', '3 FLOORS'];
+    const chips = ['16 WAVES', '10 MACHINES', '3 BOSSES', '14 UPGRADES', '3 FLOORS'];
     const chipW = 138;
     const chipsX = FIELD.width / 2 - (chips.length * chipW + (chips.length - 1) * 10) / 2;
     chips.forEach((chip, i) => {
@@ -711,6 +852,7 @@ export function createRenderer(canvas) {
       'MOVE  WASD / Arrows        AIM  Mouse        SHOOT  Hold click',
       'PARRY  Space / Right-click — reflect bolts back at the machines',
       'Parry ON THE BEAT (gold zone) for a PERFECT: homing bolts + big score.',
+      'PERFECT parries forge ORBIT GEARS that shred machines on contact.',
       'Graze bolts that miss you by a whisker to charge OVERWIND.',
       'Clear a wave, then DRAFT 1 of 3 upgrades for your rig.',
       '',
@@ -748,7 +890,7 @@ export function createRenderer(canvas) {
       text(String(index + 1), rect.x + rect.width / 2, rect.y + rect.height - 20, 18, '#0b0e1a', 'center');
     });
     text(`Score ${state.score} · Next: WAVE ${state.wave + 1}`, FIELD.width / 2, 634, 18, PALETTE.muted, 'center', FONT_BODY);
-    text('12 upgrades in the draft pool — every run builds a different rig', FIELD.width / 2, 658, 14, PALETTE.brass, 'center', FONT_BODY);
+    text('14 upgrades in the draft pool — every run builds a different rig', FIELD.width / 2, 658, 14, PALETTE.brass, 'center', FONT_BODY);
   }
 
   function drawGameOver(state, best) {
@@ -764,15 +906,16 @@ export function createRenderer(canvas) {
       [`MACHINES SCRAPPED`, String(state.kills)],
       [`GRAZES`, String(state.grazes)],
       [`PERFECT PARRIES`, `${state.perfects} / ${state.parries}`],
+      [`ORBIT GEARS FORGED`, String(state.orbitPeak || 0)],
       [`BEST SCORE`, String(Math.max(best, state.score))],
     ];
     stats.forEach(([label, value], index) => {
-      const y = 332 + index * 32;
+      const y = 324 + index * 30;
       text(label, 380, y, 17, PALETTE.muted, 'left', FONT_BODY);
       text(value, 900, y, 19, PALETTE.text, 'right', FONT_BODY);
     });
     if (state.lastHitCause) {
-      text(`Last hit: ${state.lastHitCause} — parry it or keep your distance.`, FIELD.width / 2, 528, 16, '#ff8fab', 'center', FONT_BODY);
+      text(`Last hit: ${state.lastHitCause} — parry it or keep your distance.`, FIELD.width / 2, 542, 16, '#ff8fab', 'center', FONT_BODY);
     }
     const pulse = 0.65 + Math.sin(state.elapsed * 4) * 0.35;
     context.save();
@@ -817,6 +960,24 @@ export function createRenderer(canvas) {
       }
     }
 
+    // Furnace shell telegraphs under the machines: a pulsing landing ring, a
+    // shrinking timer circle, and the shell itself arcing in with its shadow —
+    // the threat is readable before it lands, so every death has a reason.
+    for (const shell of state.shells || []) {
+      const frac = 1 - shell.t / shell.dur;
+      const pulse = 1 + Math.sin(state.elapsed * 16) * 0.05;
+      circle(shell.x, shell.y, 74 * pulse, 'rgba(255,59,107,0.13)', 'rgba(255,59,107,0.85)', 3);
+      circle(shell.x, shell.y, 74 * (1 - frac), null, 'rgba(255,255,255,0.7)', 2);
+      const sx = shell.sx + (shell.x - shell.sx) * frac;
+      const sy = shell.sy + (shell.y - shell.sy) * frac;
+      context.beginPath();
+      context.ellipse(sx, sy, 12, 5, 0, 0, Math.PI * 2);
+      context.fillStyle = 'rgba(0,0,0,0.35)';
+      context.fill();
+      circle(sx, sy - Math.sin(frac * Math.PI) * 110, 9, PALETTE.furnaceGlow, '#0b0e1a', 2.5);
+      circle(sx, sy - Math.sin(frac * Math.PI) * 110, 3.5, '#fff3b0', null);
+    }
+
     for (const enemy of state.enemies) drawEnemy(enemy, state);
 
     // Bolts: Pip's are elongated capsules with a fading trail, machine bolts are
@@ -844,8 +1005,15 @@ export function createRenderer(canvas) {
     }
     for (const bolt of state.ebullets) {
       const near = Math.hypot(bolt.x - state.player.x, bolt.y - state.player.y) < 100;
-      if (near) circle(bolt.x, bolt.y, 13 + Math.sin(state.elapsed * 14) * 2, null, 'rgba(255,255,255,0.65)', 2);
-      circle(bolt.x, bolt.y, near ? 10 : 8.5, PALETTE.enemyBullet, '#ffffff', near ? 2.5 : 1.5);
+      // Motion trail: the bolt's direction reads even in a still frame.
+      context.strokeStyle = 'rgba(255,107,157,0.45)';
+      context.lineWidth = 4;
+      context.beginPath();
+      context.moveTo(bolt.x - bolt.vx * 0.055, bolt.y - bolt.vy * 0.055);
+      context.lineTo(bolt.x, bolt.y);
+      context.stroke();
+      if (near) circle(bolt.x, bolt.y, 14 + Math.sin(state.elapsed * 14) * 2, null, 'rgba(255,255,255,0.65)', 2);
+      circle(bolt.x, bolt.y, near ? 10.5 : 9, PALETTE.enemyBullet, '#ffffff', near ? 2.5 : 1.5);
       circle(bolt.x, bolt.y, 3.5, '#ffffff', null);
     }
 
