@@ -1,8 +1,8 @@
 // The game's rules and state, with no drawing and no browser in it: Pip the brass fox,
-// eight machine kinds and three bosses across three tower floors, twin-stick shooting,
-// beat-timed parries, graze scoring, 16 named waves and the between-wave upgrade
-// draft. step() advances one fixed step and returns what happened as bit flags so
-// the caller can play sound and announce.
+// ten machine kinds and three bosses across three tower floors, twin-stick shooting,
+// beat-timed parries that forge orbiting gears, graze scoring, 16 named waves and
+// the between-wave upgrade draft. step() advances one fixed step and returns what
+// happened as bit flags so the caller can play sound and announce.
 
 import { BEAT, ENEMY_KINDS, FIELD, FLOORS, floorForWave, PLAYER, SCORE, UPGRADES, WAVES } from './config.js';
 import { pick, range } from './random.js';
@@ -48,6 +48,7 @@ export function createWorld(random) {
     parryT: 0,
     parryCd: 0,
     parryPerfect: false,
+    parryForged: false,
     fireCd: 0,
     shield: false,
     walkCycle: 0,
@@ -75,6 +76,10 @@ export function createWorld(random) {
     chainT: 0,
     multiplier: 1,
     overwind: 0,
+    orbitGears: 0,
+    orbitAngle: 0,
+    orbitPeak: 0,
+    shells: [],
     beatT: 0,
     beatCount: 0,
     elapsed: 0,
@@ -129,7 +134,7 @@ export function createWorld(random) {
     // readable one line at a time, never a stack of overlapping words.
     let fy = y;
     for (const other of state.floaters) {
-      if (Math.abs(other.x - x) < 175 && Math.abs(other.y - fy) < 26) fy = other.y - 29;
+      if (Math.abs(other.x - x) < 200 && Math.abs(other.y - fy) < 38) fy = other.y - 38;
     }
     state.floaters.push({ x, y: fy, text, color, size: size || 17, t: 0, life: 0.95 });
     if (state.floaters.length > 14) state.floaters.shift();
@@ -185,7 +190,19 @@ export function createWorld(random) {
       spawnT: 0.45,
       boss: Boolean(base.boss),
       phase: 0,
+      orbitCd: 0,
+      lobT: range(random, 1.6, 2.6),
+      segs: [],
     };
+    // Coil Serpent: four trailing coils follow the head, each a real hitbox.
+    // They start already strung out behind the head (away from Pip), so the
+    // segmented silhouette reads from the first frame it appears.
+    if (kind === 'serpent') {
+      const behind = Math.atan2(point.y - player.y, point.x - player.x);
+      for (let i = 0; i < 4; i += 1) {
+        enemy.segs.push({ x: point.x + Math.cos(behind) * (i + 1) * 30, y: point.y + Math.sin(behind) * (i + 1) * 30 });
+      }
+    }
     state.enemies.push(enemy);
     if (enemy.boss) state.boss = enemy;
     burst(enemy.x, enemy.y, '#ff3b6b', 8, 130);
@@ -264,6 +281,10 @@ export function createWorld(random) {
     state.chainT = 0;
     state.multiplier = 1;
     state.overwind = 0;
+    state.orbitGears = 0;
+    state.orbitAngle = 0;
+    state.orbitPeak = 0;
+    state.shells.length = 0;
     state.beatT = 0;
     state.beatCount = 0;
     state.elapsed = 0;
@@ -331,6 +352,12 @@ export function createWorld(random) {
     player.invulnerable = PLAYER.invulnerable;
     state.chain = 0;
     state.multiplier = 1;
+    // A hit knocks one orbit gear loose: the gears are power you must protect.
+    if (state.orbitGears > 0) {
+      state.orbitGears -= 1;
+      burst(player.x, player.y, '#ffd93b', 10, 200);
+      addFloater(player.x, player.y - 52, 'ORBIT GEAR LOST', '#ffd93b', 16);
+    }
     addFloater(player.x, player.y - 34, cause, '#ff5b7f', 20);
     if (state.lives <= 0) {
       // SECOND WIND: the draft upgrade that turns a death into a comeback —
@@ -357,7 +384,10 @@ export function createWorld(random) {
     state.waveKills += 1;
     bumpChain(enemy.boss ? 6 : 1);
     addScore(enemy.boss ? SCORE.bossKill : ENEMY_KINDS[enemy.kind].score, enemy.x, enemy.y - enemy.radius, enemy.boss ? 'BOSS DOWN' : '');
-    burst(enemy.x, enemy.y, enemy.boss ? '#ffe66d' : '#ff3b6b', enemy.boss ? 42 : 14, enemy.boss ? 320 : 210);
+    burst(enemy.x, enemy.y, enemy.boss ? '#ffe66d' : enemy.kind === 'furnace' ? '#ff9a3d' : enemy.kind === 'serpent' ? '#57e6a3' : '#ff3b6b', enemy.boss ? 42 : enemy.kind === 'furnace' ? 30 : 14, enemy.boss ? 320 : 210);
+    if (enemy.kind === 'serpent') {
+      for (const seg of enemy.segs) burst(seg.x, seg.y, '#57e6a3', 5, 140);
+    }
     if (enemy.kind === 'clacker') {
       for (let i = 0; i < 2; i += 1) {
         const mini = spawnEnemy('mini', { x: enemy.x + range(random, -16, 16), y: enemy.y + range(random, -16, 16) });
@@ -397,10 +427,15 @@ export function createWorld(random) {
     return best;
   }
 
+  function orbitCap() {
+    return 3 + 2 * upgradeCount('orbit');
+  }
+
   function tryParry() {
     if (player.parryCd > 0) return 0;
     player.parryT = PLAYER.parryWindow;
     player.parryCd = PLAYER.parryCooldown;
+    player.parryForged = false;
     const toBeat = Math.min(state.beatT, BEAT.interval - state.beatT);
     player.parryPerfect = toBeat <= perfectWindow();
     state.parries += 1;
@@ -438,6 +473,15 @@ export function createWorld(random) {
       addScore(player.parryPerfect ? SCORE.perfectParry : SCORE.parry, bolt.x, bolt.y - 12, player.parryPerfect ? 'PERFECT' : 'PARRIED');
       burst(bolt.x, bolt.y, '#ffe66d', 7, 170);
       state.overwind = Math.min(1, state.overwind + 0.08);
+      // A PERFECT reflection forges an orbit gear: beat mastery you can see
+      // circling Pip, shredding machines it touches. One gear per parry.
+      if (player.parryPerfect && !player.parryForged && state.orbitGears < orbitCap()) {
+        player.parryForged = true;
+        state.orbitGears += 1;
+        state.orbitPeak = Math.max(state.orbitPeak, state.orbitGears);
+        burst(player.x, player.y, '#ffd93b', 12, 180);
+        addFloater(player.x, player.y - 66, `ORBIT GEAR x${state.orbitGears}`, '#ffd93b', 16);
+      }
       events |= EVENT_PARRY;
     }
     if (state.overwind >= 1 && player.parryT > 0) {
@@ -454,6 +498,17 @@ export function createWorld(random) {
         addScore(40 * cleared, player.x, player.y - 48, 'OVERWIND PULSE');
         burst(player.x, player.y, '#6be8ff', 30, 300);
       }
+      // OVERWIND NOVA: the pulse also shreds machines caught in its radius.
+      if (upgradeCount('nova') > 0) {
+        for (let j = state.enemies.length - 1; j >= 0; j -= 1) {
+          const enemy = state.enemies[j];
+          if (dist(player.x, player.y, enemy.x, enemy.y) <= 240) {
+            events |= damageEnemy(enemy, 3);
+            if (enemy.hp <= 0) state.enemies.splice(j, 1);
+          }
+        }
+        burst(player.x, player.y, '#ff9a3d', 26, 340);
+      }
     }
     return events;
   }
@@ -461,6 +516,7 @@ export function createWorld(random) {
   function updateEnemy(enemy, dt) {
     enemy.t += dt;
     if (enemy.flashT > 0) enemy.flashT -= dt;
+    if (enemy.orbitCd > 0) enemy.orbitCd -= dt;
     if (enemy.spawnT > 0) {
       enemy.spawnT -= dt;
       return;
@@ -551,12 +607,54 @@ export function createWorld(random) {
         burst(enemy.x, enemy.y, '#c9a7ff', 10, 150);
         enemy.shootT = range(random, 2.2, 2.8);
       }
+    } else if (enemy.kind === 'serpent') {
+      // Coil Serpent: the head slithers toward Pip in wide sine arcs and four
+      // coils trail behind it — the whole body is the threat, and every coil
+      // can be shot. Cutting across its path is the readable risk.
+      const slither = Math.sin(enemy.t * 3.1) * 0.75;
+      enemy.vx = Math.cos(toPlayer + slither) * enemy.speed;
+      enemy.vy = Math.sin(toPlayer + slither) * enemy.speed;
+    } else if (enemy.kind === 'furnace') {
+      // Furnace: a slow iron brute that lobs shells at where Pip is heading.
+      // The target circle is telegraphed on the floor, so stepping out of the
+      // ring is the skill — and the ring is what the eye must catch.
+      enemy.vx = Math.cos(toPlayer) * enemy.speed;
+      enemy.vy = Math.sin(toPlayer) * enemy.speed;
+      enemy.lobT -= dt;
+      if (enemy.lobT <= 0 && distance < 720) {
+        const lead = 0.55;
+        state.shells.push({
+          sx: enemy.x,
+          sy: enemy.y - enemy.radius,
+          x: clamp(player.x + player.vx * lead, ARENA.left + 40, ARENA.right - 40),
+          y: clamp(player.y + player.vy * lead, ARENA.top + 40, ARENA.bottom - 40),
+          t: 0.95,
+          dur: 0.95,
+        });
+        enemy.lobT = range(random, 2.3, 3.0);
+      }
     } else if (enemy.boss) {
       updateBoss(enemy, dt, toPlayer, distance);
     }
 
     enemy.x = clamp(enemy.x + enemy.vx * dt, ARENA.left + enemy.radius, ARENA.right - enemy.radius);
     enemy.y = clamp(enemy.y + enemy.vy * dt, ARENA.top + enemy.radius, ARENA.bottom - enemy.radius);
+
+    // Serpent coils chase the segment ahead of them at a fixed spacing.
+    if (enemy.kind === 'serpent') {
+      let aheadX = enemy.x;
+      let aheadY = enemy.y;
+      for (const seg of enemy.segs) {
+        const dx = seg.x - aheadX;
+        const dy = seg.y - aheadY;
+        const d = Math.hypot(dx, dy) || 1;
+        const spacing = 30;
+        seg.x = aheadX + (dx / d) * spacing;
+        seg.y = aheadY + (dy / d) * spacing;
+        aheadX = seg.x;
+        aheadY = seg.y;
+      }
+    }
   }
 
   function updateBoss(enemy, dt, toPlayer, distance) {
@@ -673,6 +771,46 @@ export function createWorld(random) {
     for (const enemy of state.enemies) updateEnemy(enemy, dt);
     state.nearest = nearestEnemy(player.x, player.y);
 
+    // Orbit gears: forged by PERFECT parries, they circle Pip and shred any
+    // machine they touch. Standing close enough to use them is the risk the
+    // score pays for; a hit knocks one loose (see hurtPlayer).
+    if (!harmless && state.orbitGears > 0) {
+      state.orbitAngle += dt * 2.6;
+      const gearDamage = 1 + upgradeCount('orbit');
+      for (let j = state.enemies.length - 1; j >= 0; j -= 1) {
+        const enemy = state.enemies[j];
+        if (enemy.spawnT > 0 || enemy.orbitCd > 0) continue;
+        for (let g = 0; g < state.orbitGears; g += 1) {
+          const angle = state.orbitAngle + (g * Math.PI * 2) / state.orbitGears;
+          const gx = player.x + Math.cos(angle) * 58;
+          const gy = player.y + Math.sin(angle) * 58;
+          if (dist(gx, gy, enemy.x, enemy.y) <= enemy.radius + 16) {
+            enemy.orbitCd = 0.4;
+            events |= damageEnemy(enemy, gearDamage);
+            burst(gx, gy, '#ffd93b', 5, 150);
+            if (enemy.hp <= 0) state.enemies.splice(j, 1);
+            break;
+          }
+        }
+      }
+    }
+
+    // Furnace shells: telegraphed target circles that burst where they land.
+    if (!harmless) {
+      for (let i = state.shells.length - 1; i >= 0; i -= 1) {
+        const shell = state.shells[i];
+        shell.t -= dt;
+        if (shell.t > 0) continue;
+        state.shells.splice(i, 1);
+        burst(shell.x, shell.y, '#ff9a3d', 22, 280);
+        state.shake = Math.max(state.shake, 0.18);
+        if (dist(shell.x, shell.y, player.x, player.y) <= 74) {
+          events |= hurtPlayer('FURNACE SHELL', shell.x, shell.y);
+          if (events & EVENT_OVER) return events;
+        }
+      }
+    }
+
     // Player bullets.
     for (let i = state.bullets.length - 1; i >= 0; i -= 1) {
       const bullet = state.bullets[i];
@@ -701,7 +839,9 @@ export function createWorld(random) {
         const enemy = state.enemies[j];
         if (enemy.spawnT > 0.25) continue;
         if (bullet.hitSet && bullet.hitSet.has(enemy)) continue;
-        if (dist(bullet.x, bullet.y, enemy.x, enemy.y) <= enemy.radius + 6) {
+        // A Coil Serpent can be shot in any coil, not only the head.
+        const segHit = enemy.kind === 'serpent' && enemy.segs.some((seg) => dist(bullet.x, bullet.y, seg.x, seg.y) <= 22);
+        if (segHit || dist(bullet.x, bullet.y, enemy.x, enemy.y) <= enemy.radius + 6) {
           const wasHp = enemy.hp;
           events |= damageEnemy(enemy, bullet.damage);
           if (enemy.hp <= 0 && wasHp > 0) state.enemies.splice(j, 1);
@@ -751,7 +891,8 @@ export function createWorld(random) {
       // Contact damage.
       for (const enemy of state.enemies) {
         if (enemy.spawnT > 0) continue;
-        if (dist(enemy.x, enemy.y, player.x, player.y) <= enemy.radius + player.radius - 2) {
+        const segTouch = enemy.kind === 'serpent' && enemy.segs.some((seg) => dist(seg.x, seg.y, player.x, player.y) <= 16 + player.radius - 2);
+        if (segTouch || dist(enemy.x, enemy.y, player.x, player.y) <= enemy.radius + player.radius - 2) {
           const cause = enemy.kind === 'lancer' && enemy.dashState === 'dash' ? 'LANCER DASH' : `${ENEMY_KINDS[enemy.kind].label.toUpperCase()} RAM`;
           events |= hurtPlayer(cause, enemy.x, enemy.y);
           if (events & EVENT_OVER) return events;
@@ -846,7 +987,7 @@ export function createWorld(random) {
   function stageTitleBackdrop() {
     reset();
     state.spawnQueue.length = 0;
-    for (const kind of ['cogling', 'slink', 'clacker', 'halo', 'lancer', 'pendulum', 'bell', 'cogling']) {
+    for (const kind of ['cogling', 'slink', 'clacker', 'halo', 'lancer', 'pendulum', 'bell', 'serpent', 'furnace', 'cogling']) {
       const enemy = spawnEnemy(kind);
       enemy.spawnT = 0;
     }
