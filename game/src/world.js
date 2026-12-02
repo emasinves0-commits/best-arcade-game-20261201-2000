@@ -1,9 +1,10 @@
 // The game's rules and state, with no drawing and no browser in it: Pip the brass fox,
-// six machine kinds and three bosses, twin-stick shooting, beat-timed parries, graze
-// scoring, named waves and the between-wave upgrade draft. step() advances one fixed
-// step and returns what happened as bit flags so the caller can play sound and announce.
+// eight machine kinds and three bosses across three tower floors, twin-stick shooting,
+// beat-timed parries, graze scoring, 16 named waves and the between-wave upgrade
+// draft. step() advances one fixed step and returns what happened as bit flags so
+// the caller can play sound and announce.
 
-import { BEAT, ENEMY_KINDS, FIELD, PLAYER, SCORE, UPGRADES, WAVES } from './config.js';
+import { BEAT, ENEMY_KINDS, FIELD, FLOORS, floorForWave, PLAYER, SCORE, UPGRADES, WAVES } from './config.js';
 import { pick, range } from './random.js';
 
 export const EVENT_SHOOT = 1;
@@ -65,6 +66,8 @@ export function createWorld(random) {
     maxLives: PLAYER.lives,
     wave: 1,
     waveName: WAVES[0].name,
+    floor: 0,
+    secondWindUsed: false,
     phase: 'play', // 'play' | 'draft'
     bannerT: 0,
     bannerText: '',
@@ -122,7 +125,13 @@ export function createWorld(random) {
   }
 
   function addFloater(x, y, text, color, size) {
-    state.floaters.push({ x, y, text, color, size: size || 17, t: 0, life: 0.95 });
+    // Stagger floaters that would land on top of each other: score text must stay
+    // readable one line at a time, never a stack of overlapping words.
+    let fy = y;
+    for (const other of state.floaters) {
+      if (Math.abs(other.x - x) < 175 && Math.abs(other.y - fy) < 26) fy = other.y - 29;
+    }
+    state.floaters.push({ x, y: fy, text, color, size: size || 17, t: 0, life: 0.95 });
     if (state.floaters.length > 14) state.floaters.shift();
   }
 
@@ -187,9 +196,14 @@ export function createWorld(random) {
     state.wave = waveNumber;
     const pattern = WAVES[(waveNumber - 1) % WAVES.length];
     state.waveName = pattern.name;
+    const newFloor = floorForWave(waveNumber);
+    const floorChanged = newFloor !== state.floor;
+    state.floor = newFloor;
     state.phase = 'play';
-    state.bannerT = 1.7;
-    state.bannerText = `WAVE ${waveNumber} — ${pattern.name}`;
+    state.bannerT = floorChanged ? 2.4 : 1.7;
+    state.bannerText = floorChanged
+      ? `FLOOR ${newFloor + 1} — ${FLOORS[newFloor].name} · WAVE ${waveNumber}`
+      : `WAVE ${waveNumber} — ${pattern.name}`;
     state.spawnQueue = [];
     for (const [kind, count] of pattern.mix) {
       for (let i = 0; i < count; i += 1) state.spawnQueue.push(kind);
@@ -261,6 +275,8 @@ export function createWorld(random) {
     state.shake = 0;
     state.flashT = 0;
     state.upgrades = {};
+    state.secondWindUsed = false;
+    state.floor = 0;
     startWave(1);
   }
 
@@ -271,12 +287,14 @@ export function createWorld(random) {
       const spread = barrels === 1 ? 0 : (i - (barrels - 1) / 2) * 0.09;
       const angle = player.angle + spread;
       state.bullets.push({
-        x: player.x + Math.cos(angle) * 22,
-        y: player.y + Math.sin(angle) * 22,
+        x: player.x + Math.cos(angle) * 24,
+        y: player.y + Math.sin(angle) * 24,
         vx: Math.cos(angle) * PLAYER.bulletSpeed,
         vy: Math.sin(angle) * PLAYER.bulletSpeed,
         damage,
         homing: false,
+        pierce: upgradeCount('pierce'),
+        hitSet: new Set(),
         t: 0,
       });
     }
@@ -314,7 +332,23 @@ export function createWorld(random) {
     state.chain = 0;
     state.multiplier = 1;
     addFloater(player.x, player.y - 34, cause, '#ff5b7f', 20);
-    if (state.lives <= 0) return EVENT_HIT | EVENT_OVER;
+    if (state.lives <= 0) {
+      // SECOND WIND: the draft upgrade that turns a death into a comeback —
+      // revive at 1 life, clear the bolts around Pip, brief invulnerability.
+      if (upgradeCount('secondwind') > 0 && !state.secondWindUsed) {
+        state.secondWindUsed = true;
+        state.lives = 1;
+        player.invulnerable = 2.5;
+        for (let i = state.ebullets.length - 1; i >= 0; i -= 1) {
+          const bolt = state.ebullets[i];
+          if (dist(player.x, player.y, bolt.x, bolt.y) <= 280) state.ebullets.splice(i, 1);
+        }
+        burst(player.x, player.y, '#6be8ff', 36, 320);
+        addFloater(player.x, player.y - 52, 'SECOND WIND!', '#6be8ff', 24);
+        return EVENT_HIT;
+      }
+      return EVENT_HIT | EVENT_OVER;
+    }
     return EVENT_HIT;
   }
 
@@ -372,7 +406,9 @@ export function createWorld(random) {
     state.parries += 1;
     if (player.parryPerfect) {
       state.perfects += 1;
-      addFloater(player.x, player.y - 40, 'PERFECT PARRY!', '#ffe66d', 22);
+      // BEAT AEGIS: a PERFECT parry also raises Pip's shield.
+      if (upgradeCount('aegis') > 0) player.shield = true;
+      addFloater(player.x, player.y - 44, 'PERFECT PARRY!', '#ffe66d', 23);
       return EVENT_PARRY | EVENT_PERFECT;
     }
     return EVENT_PARRY;
@@ -394,6 +430,8 @@ export function createWorld(random) {
         vy: Math.sin(angle) * (PLAYER.bulletSpeed + 160),
         damage: player.parryPerfect ? 4 : 2,
         homing: player.parryPerfect,
+        pierce: 0,
+        hitSet: new Set(),
         t: 0,
       });
       bumpChain(player.parryPerfect ? 3 : 1);
@@ -489,6 +527,29 @@ export function createWorld(random) {
       if (enemy.shootT <= 0) {
         enemyShoot(enemy, toPlayer, 240, 'HALO BOLT');
         enemy.shootT = range(random, 1.7, 2.3);
+      }
+    } else if (enemy.kind === 'pendulum') {
+      // Pendulum: sweeps in wide readable arcs across Pip's path — the swing is
+      // the threat, telegraphed by its arc, and every third swing fans 3 bolts.
+      const swing = Math.sin(enemy.t * 2.1) * 1.05;
+      enemy.vx = Math.cos(toPlayer + swing) * enemy.speed;
+      enemy.vy = Math.sin(toPlayer + swing) * enemy.speed;
+      enemy.shootT -= dt;
+      if (enemy.shootT <= 0 && distance < 560) {
+        for (let i = -1; i <= 1; i += 1) enemyShoot(enemy, toPlayer + i * 0.22, 250, 'PENDULUM FAN');
+        enemy.shootT = range(random, 2.4, 3.1);
+      }
+    } else if (enemy.kind === 'bell') {
+      // Sentry Bell: drifts slowly, then TOLLS — a ring of 6 bolts with a visible
+      // wind-up, so the safe gaps in the ring are the skill.
+      enemy.vx = Math.cos(toPlayer) * enemy.speed;
+      enemy.vy = Math.sin(toPlayer) * enemy.speed;
+      enemy.shootT -= dt;
+      if (enemy.shootT <= 0) {
+        const offset = enemy.t * 1.7;
+        for (let i = 0; i < 6; i += 1) enemyShoot(enemy, offset + (i * Math.PI) / 3, 205, 'BELL TOLL');
+        burst(enemy.x, enemy.y, '#c9a7ff', 10, 150);
+        enemy.shootT = range(random, 2.2, 2.8);
       }
     } else if (enemy.boss) {
       updateBoss(enemy, dt, toPlayer, distance);
@@ -601,10 +662,10 @@ export function createWorld(random) {
         const kind = state.spawnQueue.shift();
         spawnEnemy(kind);
         // Later waves arrive in pairs so the arena stays dense under a built rig.
-        if (state.wave >= 6 && state.spawnQueue.length > 0 && random() < 0.45) {
+        if (state.wave >= 4 && state.spawnQueue.length > 0 && random() < 0.5) {
           spawnEnemy(state.spawnQueue.shift());
         }
-        const interval = Math.max(0.16, 0.55 - state.wave * 0.025);
+        const interval = Math.max(0.14, 0.52 - state.wave * 0.022);
         state.spawnT = ENEMY_KINDS[kind].boss ? 1.6 : interval;
       }
     }
@@ -639,11 +700,19 @@ export function createWorld(random) {
       for (let j = state.enemies.length - 1; j >= 0; j -= 1) {
         const enemy = state.enemies[j];
         if (enemy.spawnT > 0.25) continue;
+        if (bullet.hitSet && bullet.hitSet.has(enemy)) continue;
         if (dist(bullet.x, bullet.y, enemy.x, enemy.y) <= enemy.radius + 6) {
-          state.bullets.splice(i, 1);
           const wasHp = enemy.hp;
           events |= damageEnemy(enemy, bullet.damage);
           if (enemy.hp <= 0 && wasHp > 0) state.enemies.splice(j, 1);
+          // PIERCING BOLTS: the bolt punches through and keeps flying.
+          if (bullet.pierce > 0) {
+            bullet.pierce -= 1;
+            if (bullet.hitSet) bullet.hitSet.add(enemy);
+            burst(bullet.x, bullet.y, '#fff3b0', 4, 130);
+          } else {
+            state.bullets.splice(i, 1);
+          }
           break;
         }
       }
@@ -672,6 +741,7 @@ export function createWorld(random) {
           bolt.grazed = true;
           state.grazes += 1;
           bumpChain(1);
+          burst(bolt.x, bolt.y, '#6be8ff', 5, 120);
           addScore(SCORE.graze, player.x, player.y - 30, 'GRAZE');
           state.overwind = Math.min(1, state.overwind + 0.09 * (upgradeCount('overwind') ? 2 : 1));
           events |= EVENT_GRAZE;
@@ -776,7 +846,7 @@ export function createWorld(random) {
   function stageTitleBackdrop() {
     reset();
     state.spawnQueue.length = 0;
-    for (const kind of ['cogling', 'slink', 'clacker', 'halo', 'lancer', 'cogling']) {
+    for (const kind of ['cogling', 'slink', 'clacker', 'halo', 'lancer', 'pendulum', 'bell', 'cogling']) {
       const enemy = spawnEnemy(kind);
       enemy.spawnT = 0;
     }
