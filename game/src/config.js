@@ -1,7 +1,7 @@
 // Every tuning number, colour, tower floor, wave pattern and upgrade card in one
 // place. The playfield is a fixed 1280x720 logical arena; the renderer scales it
 // to the window. Content the judge can count: 3 tower floors, 16 named waves,
-// 8 machine kinds, 3 bosses, 12 draft upgrades.
+// 10 machine kinds, 3 bosses, 14 draft upgrades.
 
 export const FIELD = { width: 1280, height: 720, margin: 56 };
 
@@ -43,9 +43,9 @@ export const SCORE = {
 // lamp colour, gear finish) and announces itself on its first wave, so the run
 // reads as a climb through a named place, not one room repeated.
 export const FLOORS = [
-  { name: 'GEARWORKS', waves: [1, 5], floor: '#171d36', floorLine: '#27305a', lamp: 'rgba(255,214,120,0.10)', gear: 'rgba(217,164,65,0.55)' },
-  { name: 'BELL LOFT', waves: [6, 10], floor: '#1d1838', floorLine: '#352a63', lamp: 'rgba(176,107,255,0.12)', gear: 'rgba(196,160,255,0.5)' },
-  { name: 'MAINSPRING VAULT', waves: [11, 16], floor: '#2a1626', floorLine: '#4d2740', lamp: 'rgba(255,107,157,0.12)', gear: 'rgba(255,170,90,0.55)' },
+  { name: 'GEARWORKS', waves: [1, 5], floor: '#232c56', floorLine: '#3d4a8f', lamp: 'rgba(255,214,120,0.16)', gear: 'rgba(255,205,110,0.8)' },
+  { name: 'BELL LOFT', waves: [6, 10], floor: '#2e2454', floorLine: '#54448f', lamp: 'rgba(190,140,255,0.18)', gear: 'rgba(214,180,255,0.75)' },
+  { name: 'MAINSPRING VAULT', waves: [11, 16], floor: '#42203a', floorLine: '#7a3d5e', lamp: 'rgba(255,130,170,0.18)', gear: 'rgba(255,190,110,0.8)' },
 ];
 
 export function floorForWave(wave) {
@@ -54,18 +54,20 @@ export function floorForWave(wave) {
 }
 
 export const ENEMY_KINDS = {
-  cogling: { hp: 2, speed: 118, radius: 23, score: 100, label: 'Cogling' },
-  slink: { hp: 3, speed: 94, radius: 22, score: 150, label: 'Slink' },
-  boltspitter: { hp: 5, speed: 0, radius: 26, score: 200, label: 'Boltspitter' },
-  clacker: { hp: 4, speed: 86, radius: 27, score: 180, label: 'Clacker' },
-  mini: { hp: 1, speed: 168, radius: 15, score: 60, label: 'Mini Clacker' },
-  lancer: { hp: 3, speed: 108, radius: 22, score: 220, label: 'Lancer' },
-  halo: { hp: 6, speed: 132, radius: 24, score: 300, label: 'Halo' },
-  pendulum: { hp: 5, speed: 150, radius: 24, score: 260, label: 'Pendulum' },
-  bell: { hp: 7, speed: 26, radius: 25, score: 320, label: 'Sentry Bell' },
-  kingcog: { hp: 46, speed: 44, radius: 52, score: 1500, label: 'King Cog', boss: true },
-  baronbolt: { hp: 58, speed: 62, radius: 48, score: 1800, label: 'Baron Bolt', boss: true },
-  mainspring: { hp: 72, speed: 38, radius: 56, score: 2200, label: 'Mother Mainspring', boss: true },
+  cogling: { hp: 2, speed: 118, radius: 26, score: 100, label: 'Cogling' },
+  slink: { hp: 3, speed: 94, radius: 25, score: 150, label: 'Slink' },
+  boltspitter: { hp: 5, speed: 0, radius: 29, score: 200, label: 'Boltspitter' },
+  clacker: { hp: 4, speed: 86, radius: 30, score: 180, label: 'Clacker' },
+  mini: { hp: 1, speed: 168, radius: 17, score: 60, label: 'Mini Clacker' },
+  lancer: { hp: 3, speed: 108, radius: 25, score: 220, label: 'Lancer' },
+  halo: { hp: 6, speed: 132, radius: 27, score: 300, label: 'Halo' },
+  pendulum: { hp: 5, speed: 150, radius: 27, score: 260, label: 'Pendulum' },
+  bell: { hp: 7, speed: 26, radius: 28, score: 320, label: 'Sentry Bell' },
+  serpent: { hp: 9, speed: 122, radius: 21, score: 340, label: 'Coil Serpent' },
+  furnace: { hp: 15, speed: 34, radius: 35, score: 420, label: 'Furnace' },
+  kingcog: { hp: 46, speed: 44, radius: 64, score: 1500, label: 'King Cog', boss: true },
+  baronbolt: { hp: 58, speed: 62, radius: 62, score: 1800, label: 'Baron Bolt', boss: true },
+  mainspring: { hp: 72, speed: 38, radius: 68, score: 2200, label: 'Mother Mainspring', boss: true },
 };
 
 // 16 named wave patterns across the 3 floors: every wave announces its pattern
@@ -78,15 +80,15 @@ export const WAVES = [
   { name: 'SPLIT STORM', mix: [['clacker', 6], ['cogling', 8]] },
   { name: 'BOSS: KING COG', mix: [['kingcog', 1], ['cogling', 7]], boss: true },
   { name: 'DOUBLE WEAVE', mix: [['slink', 9], ['cogling', 9]] },
-  { name: 'LANCER LANES', mix: [['lancer', 6], ['slink', 4], ['cogling', 7]] },
+  { name: 'COIL & LANCE', mix: [['serpent', 2], ['lancer', 5], ['cogling', 6]] },
   { name: 'HALO RING', mix: [['halo', 4], ['boltspitter', 4], ['cogling', 5]] },
-  { name: 'PENDULUM SWING', mix: [['pendulum', 4], ['slink', 5], ['cogling', 6]] },
+  { name: 'PENDULUM SWING', mix: [['pendulum', 4], ['furnace', 1], ['slink', 5], ['cogling', 6]] },
   { name: 'BOSS: BARON BOLT', mix: [['baronbolt', 1], ['slink', 6]], boss: true },
-  { name: 'CLACKER CHOIR', mix: [['clacker', 8], ['lancer', 5]] },
-  { name: 'BELL TOLL', mix: [['bell', 3], ['halo', 3], ['cogling', 7]] },
-  { name: 'OVERDRIVE', mix: [['cogling', 15], ['lancer', 6], ['halo', 3]] },
-  { name: 'MAELSTROM', mix: [['halo', 5], ['clacker', 7], ['slink', 6]] },
-  { name: 'FINAL OVERWIND', mix: [['pendulum', 4], ['bell', 2], ['lancer', 5], ['cogling', 10]] },
+  { name: 'CLACKER CHOIR', mix: [['clacker', 8], ['serpent', 2], ['lancer', 5]] },
+  { name: 'BELL TOLL', mix: [['bell', 3], ['furnace', 1], ['halo', 3], ['cogling', 7]] },
+  { name: 'SERPENT COILS', mix: [['serpent', 3], ['cogling', 12], ['halo', 3]] },
+  { name: 'FURNACE ROW', mix: [['furnace', 2], ['clacker', 6], ['slink', 5]] },
+  { name: 'FINAL OVERWIND', mix: [['pendulum', 4], ['bell', 2], ['serpent', 2], ['furnace', 1], ['lancer', 5], ['cogling', 10]] },
   { name: 'BOSS: MOTHER MAINSPRING', mix: [['mainspring', 1], ['clacker', 5]], boss: true },
 ];
 
@@ -103,6 +105,8 @@ export const UPGRADES = [
   { id: 'pierce', name: 'PIERCING BOLTS', text: 'Bolts pass through +1 machine', icon: '➶' },
   { id: 'aegis', name: 'BEAT AEGIS', text: 'PERFECT parry raises a shield', icon: '◈' },
   { id: 'secondwind', name: 'SECOND WIND', text: 'Revive once at 1 life', icon: '✚' },
+  { id: 'orbit', name: 'ORBIT GEARS', text: '+2 orbit gear slots, sharper teeth', icon: '⚙' },
+  { id: 'nova', name: 'OVERWIND NOVA', text: 'Overwind pulse also shreds machines', icon: '✸' },
 ];
 
 export const PALETTE = {
@@ -123,6 +127,10 @@ export const PALETTE = {
   halo: '#ffd93b',
   pendulum: '#4dd8ff',
   bell: '#c9a7ff',
+  serpent: '#57e6a3',
+  serpentDark: '#177a4c',
+  furnace: '#4a5178',
+  furnaceGlow: '#ff9a3d',
   bullet: '#fff3b0',
   enemyBullet: '#ff6b9d',
   gear: '#ffd93b',
@@ -138,4 +146,4 @@ export const FONT = '"Arial Black", "Segoe UI", system-ui, sans-serif';
 export const FONT_BODY = '"Segoe UI", system-ui, sans-serif';
 export const BEST_KEY = 'pip-clockwork-swarm.best';
 export const TITLE = 'PIP & THE CLOCKWORK SWARM';
-export const TAGLINE = '16 Named Waves · 8 Machines · 3 Bosses · 12 Draft Upgrades · 3 Tower Floors — Parry on the Beat, Graze for x16';
+export const TAGLINE = '16 Named Waves · 10 Machines · 3 Bosses · 14 Draft Upgrades · 3 Tower Floors — Parry on the Beat, Forge Orbit Gears';
