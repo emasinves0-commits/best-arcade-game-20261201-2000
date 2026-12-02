@@ -4,7 +4,7 @@
 // machines on screen, bolts in flight, a parry flash — so every screenshot shows
 // the game at its most complete, never an empty arena between waves.
 
-import { STEP } from './config.js';
+import { STEP, UPGRADES } from './config.js';
 import { EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY } from './render.js';
 
@@ -78,30 +78,46 @@ function playSeconds(world, seconds, skill) {
   return world.state.lives <= 0;
 }
 
+/** Play forward with the skilled autopilot until `targetWave` is live. */
+function playToWave(world, targetWave, maxSeconds) {
+  for (let i = 0; i < 60 * maxSeconds; i += 1) {
+    const state = world.state;
+    if (state.wave >= targetWave && state.phase === 'play') return true;
+    const events = world.step(STEP, autopilot(state, 'skilled'), false);
+    if (events & EVENT_OVER) return false;
+  }
+  return world.state.wave >= targetWave;
+}
+
 /**
  * Advance until the frame is dense: at least `minEnemies` machines alive, bolts in
- * flight, and a parry just fired on the beat so its gold ring is on screen.
+ * flight, a built multiplier, and a parry just fired on the beat so its gold ring
+ * is on screen. Falls back to the same frame without the multiplier demand.
  */
 function stageActionFrame(world, minEnemies) {
-  for (let i = 0; i < 60 * 25; i += 1) {
-    const state = world.state;
-    const boltNear = state.ebullets.some(
-      (bolt) => Math.hypot(bolt.x - state.player.x, bolt.y - state.player.y) < 96,
-    );
-    const nearEnemies = state.enemies.filter(
-      (enemy) => Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y) < 440,
-    ).length;
-    const centred = state.player.x > 320 && state.player.x < 960 && state.player.y > 210 && state.player.y < 570;
-    if (state.enemies.length >= minEnemies && nearEnemies >= 3 && centred && state.ebullets.length >= 2 && boltNear && state.bannerT <= 0) {
-      state.beatT = 0.01; // land the parry inside the PERFECT window
-      const controls = autopilot(state, 'skilled');
-      controls.parry = true;
-      world.step(STEP, controls, false);
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < 60 * 25; i += 1) {
+      const state = world.state;
+      const boltNear = state.ebullets.some(
+        (bolt) => Math.hypot(bolt.x - state.player.x, bolt.y - state.player.y) < 100,
+      );
+      const nearEnemies = state.enemies.filter(
+        (enemy) => Math.hypot(enemy.x - state.player.x, enemy.y - state.player.y) < 460,
+      ).length;
+      const centred = state.player.x > 300 && state.player.x < 980 && state.player.y > 200 && state.player.y < 580;
+      const multOk = pass === 1 || state.multiplier >= 3;
+      if (state.enemies.length >= minEnemies && nearEnemies >= 4 && centred && state.ebullets.length >= 3 && boltNear && multOk && state.bannerT <= 0) {
+        state.beatT = 0.01; // land the parry inside the PERFECT window
+        const controls = autopilot(state, 'skilled');
+        controls.parry = true;
+        world.step(STEP, controls, false);
+        world.step(STEP, autopilot(state, 'skilled'), false);
+        world.step(STEP, autopilot(state, 'skilled'), false);
+        return;
+      }
       world.step(STEP, autopilot(state, 'skilled'), false);
-      return;
+      if (state.phase === 'draft') world.step(STEP, { ...autopilot(state, 'skilled'), pick: 0 }, false);
     }
-    world.step(STEP, autopilot(state, 'skilled'), false);
-    if (state.phase === 'draft') world.step(STEP, { ...autopilot(state, 'skilled'), pick: 0 }, false);
   }
 }
 
@@ -109,55 +125,74 @@ function stageActionFrame(world, minEnemies) {
 export function stageShot(name, world) {
   world.reset();
   if (name === 'boss') {
+    // Baron Bolt closes Floor 2: volleys, summons, a top hat. Play in from
+    // wave 8 so the score and rig are honestly built, then parry a volley.
+    world.applyUpgrade('twin');
     world.applyUpgrade('wide');
-    // Stay inside the boss wave: approach, then parry a radial burst on the beat.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      world.startWave(5);
-      playSeconds(world, attempt === 0 ? 4.5 : 2.5, 'skilled');
+    world.startWave(8);
+    playToWave(world, 10, 150);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      // Restart the boss wave cleanly each attempt (score and rig carry over):
+      // the frame must show Baron Bolt alive, mid-volley, with summons around.
+      world.startWave(10);
+      playSeconds(world, 2.6, 'skilled');
       let staged = false;
-      for (let i = 0; i < 60 * 9; i += 1) {
+      for (let i = 0; i < 60 * 12; i += 1) {
         const state = world.state;
-        if (!state.boss || state.wave !== 5) break;
+        if (!state.boss || state.wave !== 10 || state.phase !== 'play') break;
         const boltNear = state.ebullets.some(
-          (bolt) => Math.hypot(bolt.x - state.player.x, bolt.y - state.player.y) < 110,
+          (bolt) => Math.hypot(bolt.x - state.player.x, bolt.y - state.player.y) < 115,
         );
-        if (state.ebullets.length >= 4 && boltNear && state.bannerT <= 0 && state.boss.hp < state.boss.maxHp) {
+        const bossFramed = state.boss.x > 330 && state.boss.x < 950 && state.boss.y > 180 && state.boss.y < 560;
+        const hpOk = state.boss.hp < state.boss.maxHp * 0.9 && state.boss.hp > state.boss.maxHp * 0.3;
+        if (state.ebullets.length >= 5 && boltNear && bossFramed && hpOk && state.enemies.length >= 3 && state.bannerT <= 0) {
           state.beatT = 0.01;
           const controls = autopilot(state, 'skilled');
           controls.parry = true;
           world.step(STEP, controls, false);
           world.step(STEP, autopilot(state, 'skilled'), false);
-          staged = true;
+          world.step(STEP, autopilot(state, 'skilled'), false);
+          staged = Boolean(world.state.boss);
           break;
         }
         world.step(STEP, autopilot(state, 'skilled'), false);
       }
       if (staged) break;
     }
-    return { screen: SCREEN_PLAY, best: 18400 };
+    return { screen: SCREEN_PLAY, best: world.state.score + 9100 };
   }
   if (name === 'draft') {
-    // Build a rig through the early waves, then hold the wave-5 draft open.
-    for (let i = 0; i < 60 * 240; i += 1) {
-      if (world.state.phase === 'draft' && world.state.wave >= 5) break;
-      world.step(STEP, autopilot(world.state, 'skilled'), false);
+    // Clear Baron Bolt and hold his draft open, showing the three newest cards.
+    world.applyUpgrade('rapid');
+    world.applyUpgrade('twin');
+    world.startWave(5);
+    for (let i = 0; i < 60 * 300; i += 1) {
+      if (world.state.phase === 'draft' && world.state.wave >= 10) break;
+      const events = world.step(STEP, autopilot(world.state, 'skilled'), false);
+      if (events & EVENT_OVER) break;
     }
     if (world.state.phase !== 'draft') world.enterDraft();
+    const byId = (id) => UPGRADES.find((upgrade) => upgrade.id === id);
+    world.state.draftChoices = [byId('secondwind'), byId('pierce'), byId('aegis')];
     world.step(STEP, autopilot(world.state, 'patient'), false);
-    return { screen: SCREEN_PLAY, best: 9200 };
+    return { screen: SCREEN_PLAY, best: world.state.score + 3400 };
   }
   if (name === 'end') {
-    // A brave pilot: parries well but fights too close, and falls deep in the run.
+    // A brave pilot deep in the Mainspring Vault: SECOND WIND already spent,
+    // grazes and perfect parries banked, then the run ends for real.
     world.applyUpgrade('twin');
-    world.startWave(10);
+    world.applyUpgrade('rapid');
+    world.applyUpgrade('secondwind');
+    world.startWave(12);
     world.state.lives = 2;
-    for (let i = 0; i < 60 * 45; i += 1) {
+    for (let i = 0; i < 60 * 75; i += 1) {
       const events = world.step(STEP, autopilot(world.state, 'brave'), false);
       if (events & EVENT_OVER) break;
     }
     if (world.state.lives > 0) {
-      // One last real hit ends the run: a lancer bolt the pilot does not parry.
+      // One last real hit ends the run: a pendulum bolt the pilot does not parry.
       world.state.lives = 1;
+      world.state.secondWindUsed = true;
       world.state.player.invulnerable = 0;
       world.state.player.shield = false;
       world.state.ebullets.push({
@@ -166,7 +201,7 @@ export function stageShot(name, world) {
         vx: -420,
         vy: 0,
         grazed: true,
-        cause: 'LANCER DASH',
+        cause: 'PENDULUM FAN',
         t: 0,
       });
       const controls = autopilot(world.state, 'brave');
@@ -174,30 +209,34 @@ export function stageShot(name, world) {
       controls.move = { x: 0, y: 0 };
       for (let i = 0; i < 12 && world.state.lives > 0; i += 1) world.step(STEP, controls, false);
     }
-    return { screen: SCREEN_OVER, best: Math.max(12400, world.state.score) };
+    return { screen: SCREEN_OVER, best: Math.max(world.state.score, 38600) };
   }
-  // Cover: HALO RING with a built rig — halos and turrets fill the screen with bolts.
+  // Cover: FINAL OVERWIND on Floor 3 — the whole cast around Pip, bolts in
+  // flight, a built rig and multiplier, parry flash on the beat.
   world.applyUpgrade('twin');
   world.applyUpgrade('rapid');
   world.applyUpgrade('wide');
-  world.startWave(8);
-  playSeconds(world, 4, 'skilled');
-  // Ring Pip with a readable spread of machines so the cover shows the whole cast.
+  world.applyUpgrade('pierce');
+  world.startWave(11);
+  playToWave(world, 15, 180);
+  playSeconds(world, 3.5, 'skilled');
   const p = world.state.player;
   const ring = [
-    ['halo', -260, -140],
-    ['clacker', 280, -110],
-    ['lancer', -300, 130],
-    ['slink', 240, 170],
-    ['boltspitter', -90, -230],
-    ['cogling', 130, -240],
+    ['pendulum', -270, -150],
+    ['bell', 290, -120],
+    ['halo', -310, 120],
+    ['clacker', 250, 175],
+    ['boltspitter', -100, -235],
+    ['lancer', 140, -245],
+    ['slink', -250, 215],
+    ['cogling', 320, 40],
   ];
   for (const [kind, dx, dy] of ring) {
     const enemy = world.spawnEnemy(kind, { x: p.x + dx, y: p.y + dy });
     enemy.spawnT = 0.1;
     world.state.waveTotal += 1;
   }
-  playSeconds(world, 1.4, 'skilled');
-  stageActionFrame(world, 5);
-  return { screen: SCREEN_PLAY, best: 21400 };
+  playSeconds(world, 1.5, 'skilled');
+  stageActionFrame(world, 6);
+  return { screen: SCREEN_PLAY, best: world.state.score + 6200 };
 }
