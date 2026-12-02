@@ -1,4 +1,4 @@
-# PIP & THE CLOCKWORK SWARM — 13 Named Waves, 6 Machines, 3 Bosses, 9 Draft Upgrades
+# PIP & THE CLOCKWORK SWARM — 16 Named Waves, 8 Machines, 3 Bosses, 12 Draft Upgrades, 3 Tower Floors
 
 [![make.fun bounty](https://make.fun/badge/best-arcade-game-20261201-2000.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000)
 [![rank](https://make.fun/badge/best-arcade-game-20261201-2000/emasinves0-commits/best-arcade-game-20261201-2000/rank.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000)
@@ -6,7 +6,7 @@
 
 An entry for the make.fun [Make the best arcade game](https://make.fun/bounty/best-arcade-game-20261201-2000) bounty.
 
-Pip the brass fox holds the clocktower floor against the clockwork swarm. Twin-stick shooting is only half
+Pip the brass fox climbs the clocktower against the clockwork swarm. Twin-stick shooting is only half
 the game: the swarm's bolts are ammunition if you **parry them on the metronome beat** — a PERFECT parry
 reflects homing bolts and pays big score, grazing bolts that miss by a whisker charges the OVERWIND pulse,
 and every cleared wave ends in a **draft: pick 1 of 3 upgrades** and build your rig run by run.
@@ -19,19 +19,23 @@ and every cleared wave ends in a **draft: pick 1 of 3 upgrades** and build your 
 - **Graze** — bolts that pass within a whisker without hitting pay score, build the chain multiplier
   (up to x16) and charge OVERWIND; parry at full charge to pulse-clear every bolt around you.
 - **Draft** — clear a wave, pick 1 of 3 upgrades (click or 1/2/3): Rapid Crank, Twin Barrels, Heavy Bolts,
-  Swift Boots, Plated Heart, Wide Parry, Beat Keeper, Magnet Coil, Overwind+.
+  Swift Boots, Plated Heart, Wide Parry, Beat Keeper, Magnet Coil, Overwind+, Piercing Bolts, Beat Aegis,
+  Second Wind.
 - **Pause** P · **Instant restart** R or Space on the game-over screen.
 
-## The swarm
+## The tower
 
-- 6 machine kinds: Cogling (chaser), Slink (weaver shooter), Boltspitter (turret), Clacker (splits in two),
-  Lancer (telegraphed dash), Halo (orbiter) — the nearest threat carries a pulsing ring so your eye lands right.
-- 13 named wave patterns (FIRST TICKS, CROSSFIRE, PINCER, SPLIT STORM, DOUBLE WEAVE, LANCER LANES, HALO RING,
-  CLACKER CHOIR, OVERDRIVE, MAELSTROM…) that escalate in readable mixes, then keep scaling.
-- 3 bosses with phase changes and HP bars: King Cog (radial bursts), Baron Bolt (volleys + summons),
-  Mother Mainspring (spiral fire).
-- Every death names its cause on the game-over screen ("Last hit: LANCER DASH"), next to the final score,
-  wave reached, machines scrapped, grazes and perfect parries.
+- 3 tower floors, each re-skinning the arena: Floor 1 **GEARWORKS**, Floor 2 **BELL LOFT**,
+  Floor 3 **MAINSPRING VAULT** — climb them every 16-wave cycle, harder each time round.
+- 8 machine kinds: Cogling (chaser), Slink (weaver shooter), Boltspitter (turret), Clacker (splits in two),
+  Lancer (telegraphed dash), Halo (orbiter), Pendulum (arcing sweeper with a bolt fan),
+  Sentry Bell (tolls a ring of 6 bolts) — the nearest threat carries a pulsing ring so your eye lands right.
+- 16 named wave patterns (FIRST TICKS, CROSSFIRE, PINCER, SPLIT STORM, DOUBLE WEAVE, LANCER LANES, HALO RING,
+  PENDULUM SWING, CLACKER CHOIR, BELL TOLL, OVERDRIVE, MAELSTROM, FINAL OVERWIND…) that escalate in readable mixes.
+- 3 bosses with phase changes and HP bars, one closing each floor: King Cog (radial bursts),
+  Baron Bolt (volleys + summons), Mother Mainspring (spiral fire).
+- Every death names its cause on the game-over screen ("Last hit: PENDULUM FAN"), next to the final score,
+  wave and floor reached, machines scrapped, grazes and perfect parries.
 
 ## Run it
 
@@ -49,9 +53,9 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 ## Structure
 
-- `game/src/config.js` — tuning, palette, wave patterns, upgrade cards
+- `game/src/config.js` — tuning, palette, tower floors, wave patterns, upgrade cards
 - `game/src/world.js` — rules and state: Pip, machines, bosses, parry/graze scoring, draft
-- `game/src/render.js` — drawing: sprites, HUD (score top, lives corner, wave + beat bar), panels
+- `game/src/render.js` — drawing: volumetric sprites, per-floor arena, HUD (score top, lives corner, wave + floor + beat bar), panels
 - `game/src/input.js` — keyboard + mouse, same-frame movement, queued one-shot presses
 - `game/src/audio.js` — synthesised Web Audio SFX and the metronome tick
 - `game/src/shots.js` — the `?shot=` screenshot scenes, staged by an autopilot playing the real rules
